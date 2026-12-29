@@ -8,11 +8,18 @@ const NOME={};for(const g in GRUPOS)Object.assign(NOME,GRUPOS[g]);
 const voz=t=>{const v=$('#voz');v.textContent='';setTimeout(()=>v.textContent=t.replace(/\u00a0/g,' '),40)};
 const treme=(ms=8)=>{try{if(!S.calmo)navigator.vibrate?.(ms)}catch(e){}};
 const html=h=>{const t=document.createElement('template');t.innerHTML=h.trim();return t.content.firstElementChild};
+/* o voltar do aparelho anda junto com o app: cada passo possível é uma entrada no histórico, nem mais nem menos */
+const fundura=()=>(E.veu?1:0)+E.hist.length+(E.tela==='perfil-inv'&&S.resp.length<3?S.resp.length:0)+(E.tela==='cad-doc'?S.cadPasso:0)+(!E.hist.length&&E.tela!==(S.logado?'home':'abertura')?1:0);
+const sinc=()=>{if(ALTO||E.pend)return;E.pend=1;queueMicrotask(()=>{E.pend=0;if(E.anda||!E.tela)return;const n=fundura();try{if(n>E.i)while(E.i<n)history.pushState({g:++E.i},'');else if(n<E.i){const d=n-E.i;E.i=n;E.anda=setTimeout(()=>{E.anda=0;sinc()},600);history.go(d)}}catch(e){}})};
+/* a faixa do navegador segue a cor da tela */
+const faixa=()=>{const t=cx();if(!t)return;const cima=$('.rola>.noite',t)||t;$('meta[name=theme-color]').content=getComputedStyle(cima).backgroundColor;document.body.style.backgroundColor=cel.matches?getComputedStyle(t).backgroundColor:''};
 const cx=()=>$('.tela:not(.saindo)',app);
 
 /* atualiza a tela sem recriar o que não mudou: é o que deixa barras, chaves e metades se moverem */
 function morph(a,b){
- if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName||(a.nodeType===1&&a.dataset.k!==b.dataset.k)){a.replaceWith(b);return}
+ /* peÃ§a com gesto prÃ³prio nunca vira outra peÃ§a: os ouvidos ficariam presos no elemento errado */
+ const gesto=n=>n.nodeType===1?["gira","puxa","plx","troca"].map(k=>k in n.dataset).join():"";
+ if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName||gesto(a)!==gesto(b)||(a.nodeType===1&&a.dataset.k!==b.dataset.k)){a.replaceWith(b);return}
  if(a.nodeType===3){if(a.data!==b.data)a.data=b.data;return}
  if(a.nodeName==='svg'){if(a.dataset.ic!==b.dataset.ic||a.dataset.arte!==b.dataset.arte||a.dataset.qr)a.replaceWith(b);return}
  const foco=a===document.activeElement;
@@ -33,9 +40,9 @@ function conta(el,de,ate){
 function pinta(){
  const t=cx();if(!t)return;const antes=$$('[data-num]',t).map(e=>+e.dataset.num);
  const n=html(T[E.tela]());for(const c of t.classList)if(/^(entra-|sobe|esmaece|chega)/.test(c))n.classList.add(c);
- morph(t,n);$$('[data-num]',cx()).forEach((e,i)=>{if(antes[i]!==undefined&&antes[i]!==+e.dataset.num)conta(e,antes[i],+e.dataset.num)});monta(cx(),true);
+ morph(t,n);$$('[data-num]',cx()).forEach((e,i)=>{if(antes[i]!==undefined&&antes[i]!==+e.dataset.num)conta(e,antes[i],+e.dataset.num)});monta(cx(),true);guarda();sinc();faixa();
 }
-function guarda(){try{sessionStorage.glow=JSON.stringify(S)}catch(e){}}
+function guarda(){try{sessionStorage.glow=JSON.stringify({S,tela:E.tela,hist:E.hist})}catch(e){}}
 function modo(){
  apar.dataset.tema=S.tema;for(const e of [app,document.body])e.dataset.conta=S.conta;app.style.setProperty('--zt',S.texto);
  $$('#painel [data-tema]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.tema===S.tema));$$('#painel [data-conta]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.conta===S.conta));
@@ -43,7 +50,9 @@ function modo(){
 }
 const ANIMA={dir:['entra-dir','sai-esq'],esq:['entra-esq','sai-dir'],aba:['esmaece','vai-se'],sobe:['sobe',''],surge:['esmaece','vai-se']};
 function vai(n,como='dir',{semHist}={}){
- if(!T[n])return;fecha(true);const v=cx();if(E.tela===n&&v){pinta();return}
+ if(!T[n])return;fecha(true);const v=cx();
+ if(como!=="esq"&&n!==E.tela){if(n==="menu")S.q2="";if(n==="pix")S.q="";if(n==="extrato"){S.busca="";S.filtro="Tudo"}}
+if(E.tela===n&&v){pinta();return}
  if(v&&E.tela&&!semHist)E.hist.push(E.tela);
  if(RAIZ.includes(n)&&(n==='home'||como==='aba'))E.hist=n==='home'?[]:['home'];
  E.tela=n;const t=html(T[n]()),abaA=v&&$('.trilho',v)?.style.left;
@@ -55,16 +64,17 @@ function vai(n,como='dir',{semHist}={}){
   const tr=$('.trilho',t);if(tr&&abaA){const f=tr.style.left;tr.style.left=abaA;tr.getBoundingClientRect();requestAnimationFrame(()=>tr.style.left=f)}
  }else v?.remove();
  monta(t);guarda();$('#ir').value=n;voz(NOME[n]||'');
- if(!ALTO&&!semHist)try{history.pushState({g:++E.i},'')}catch(e){}
+ sinc();faixa();if(!ALTO&&v){t.tabIndex=-1;t.focus({preventScroll:true})}
 }
 function volta(){
- if(E.veu)return fecha();const n=E.hist.pop();
+ if(E.veu)return fecha();if(E.enviando)return sinc();if(E.tela==='perfil-inv'&&S.resp.length&&S.resp.length<3)return F.respVolta();if(E.tela==='cad-doc'&&S.cadPasso){S.cadPasso--;return pinta()}
+ const n=E.hist.pop();
  if(n)vai(n,'esq',{semHist:true});else if(S.logado){if(E.tela!=='home')vai('home','esq',{semHist:true})}else if(E.tela!=='abertura')vai('abertura','esq',{semHist:true});
 }
 /* folha por cima da tela */
 function folha(t,h){
  fecha(true);const v=html(`<div class="veu" role="dialog" aria-modal="true" aria-label="${t}"><div class="folha bg-papel" tabindex="-1"><i class="puxador bg-contorno"></i><div class="x entre"><h2 class="t-titulo c-tinta">${t}</h2>${b44('x','Fechar',{do:'fecha'})}</div>${h}</div></div>`);
- E.antes=document.activeElement;app.append(v);E.veu=v;cx().inert=true;const f=$('.folha',v);f.focus({preventScroll:true});monta(v,true);
+ E.antes=document.activeElement;app.append(v);E.veu=v;cx().inert=true;const f=$('.folha',v);f.focus({preventScroll:true});monta(v,true);sinc();
  v.addEventListener('click',e=>{if(e.target===v)fecha()});let y0=null;
  f.addEventListener('pointerdown',e=>{if(f.scrollTop<=0&&!e.target.closest('button,input'))y0=e.clientY});
  f.addEventListener('pointermove',e=>{if(y0!==null){f.style.animation='none';f.style.transform=`translateY(${Math.max(0,e.clientY-y0)}px)`}});
@@ -72,7 +82,7 @@ function folha(t,h){
  f.addEventListener('pointerup',fim);f.addEventListener('pointercancel',fim);
 }
 function fecha(ja){
- const v=E.veu;if(!v)return;E.veu=null;const t=cx();if(t)t.inert=false;
+ const v=E.veu;if(!v)return;E.veu=null;sinc();const t=cx();if(t)t.inert=false;
  if(ja||calmo())v.remove();else{v.classList.add('fecha');const f=$('.folha',v);if(f.style.transform){f.style.transition='transform .2s';f.style.transform='translateY(100%)'}setTimeout(()=>v.remove(),210)}
  if(E.antes?.isConnected)E.antes.focus({preventScroll:true});
 }
@@ -87,7 +97,7 @@ const tiraDest=id=>{S.destinos=S.destinos.filter(d=>d.id!==id)};
 const salta=s=>{const e=$(s,app);if(e&&!calmo())e.animate([{transform:'scale(1.045)'},{transform:'scale(1)'}],{duration:220,easing:'cubic-bezier(.2,1.25,.35,1)'})};
 const troca=(s,t)=>{const e=$(s,app);if(!e)return;const o=e.textContent;e.textContent=t;voz(t);setTimeout(()=>{if(e.isConnected&&e.textContent===t)e.textContent=o},1700)};
 const gira=g=>$('.cena',cx())?.style.setProperty('--ry',g+'deg');
-const passa=d=>{const t=cx(),n=html(T[E.tela]());t.replaceWith(n);if(!calmo())$('.rola',n).animate([{transform:`translateX(${60*d}px)`,opacity:0},{transform:'none',opacity:1}],{duration:320,easing:'cubic-bezier(.16,.9,.25,1)'});monta(n)};
+const passa=d=>{const t=cx(),n=html(T[E.tela]());t.replaceWith(n);if(!calmo())$('.rola',n).animate([{transform:`translateX(${60*d}px)`,opacity:0},{transform:'none',opacity:1}],{duration:320,easing:'cubic-bezier(.16,.9,.25,1)'});monta(n);guarda();sinc()};
 const fimChat=()=>{const r=$('.rola',cx());r&&r.scrollTo({top:99999,behavior:calmo()?'auto':'smooth'})};
 const digita=(v,k)=>{const c=Math.round(v*100),n=k==='x'?Math.floor(c/10):+(String(c)+k);if(n>9999999){treme(30);return v}treme(5);return n/100};
 const mascara={cpf:v=>v.replace(/\D/g,'').slice(0,11).replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2'),cel:v=>v.replace(/\D/g,'').slice(0,11).replace(/^(\d{2})(\d)/,'($1) $2').replace(/^(\(\d{2}\) \d)(\d{4})(\d)/,'$1 $2-$3')};
@@ -96,11 +106,11 @@ const ASK=['Posso gastar R$ 200?','Quanto gastei com mercado?','Falar com uma pe
 
 /* o que cada toque faz */
 const F={
- volta:()=>{if(!E.veu&&E.hist.length&&history.state?.g)history.back();else volta()},
+ volta:()=>volta(),
  fecha:()=>fecha(),
  inicio:()=>{E.hist=[];vai('home','surge',{semHist:true})},
  entra:()=>{S.logado=true;clarao();E.hist=[];vai('home','surge',{semHist:true})},
- digital:()=>{treme(20);const e=$('#dg');if(e)e.style.gap='0px';voz('Digital reconhecida');setTimeout(F.entra,calmo()?50:380)},
+ digital:()=>{if(!S.seguro.digital)return FOLHAS.senha();treme(20);const e=$('#dg');if(e)e.style.gap='0px';voz('Digital reconhecida');setTimeout(F.entra,calmo()?50:380)},
  senha:k=>{E.pin=k==='x'?E.pin.slice(0,-1):(E.pin+k).slice(0,4);$$('.pino',E.veu).forEach((d,i)=>{d.classList.toggle('bg-tinta',i<E.pin.length);d.classList.toggle('bg-folha2',i>=E.pin.length)});if(E.pin.length===4){E.pin='';setTimeout(F.entra,200)}},
  cadDados:()=>{const c=S.cad,a=erro('n',c.n.trim().split(/\s+/).length<2?'Escreva nome e sobrenome':''),b=erro('cpf',cpfOk(c.cpf)?'':c.cpf.replace(/\D/g,'').length<11?'O CPF tem 11 números':'Confira os números do CPF'),d=erro('cel',c.cel.replace(/\D/g,'').length<11?'Inclua o DDD e os 9 números':'');if(a&&b&&d)vai('cad-doc');else treme(30)},
  cadExemplo:()=>{S.cad={n:'Mariana Souza',cpf:'529.982.247-25',cel:'(11) 9 9120-4821'};pinta();['n','cpf','cel'].forEach(k=>erro(k,''))},
@@ -111,19 +121,19 @@ const F={
  olho:()=>{S.ver=!S.ver;pinta();voz(S.ver?'Valores visíveis':'Valores escondidos')},
  rede:()=>{S.semRede=false;const n=html(T['home-carregando']());cx().replaceWith(n);setTimeout(()=>{if(E.tela==='home'&&n.isConnected){n.replaceWith(html(T.home()));monta(cx())}},900)},
  verMov:id=>{S.mv=id;vai('transacao')},verMeta:id=>{S.meta=id;vai('meta')},verProd:id=>{S.prod=id;S.apl=Math.max(S.apl,160);vai('produto')},
- filtro:f=>{S.filtro=f;pinta()},limpaFiltro:()=>{S.filtro='Tudo';S.busca='';pinta()},mercado:()=>{S.busca='mercado';S.filtro='Tudo';vai('extrato')},
+ filtro:f=>{S.filtro=f;pinta()},limpaFiltro:()=>{S.filtro='Tudo';S.busca='';pinta()},mercado:()=>{vai("extrato");S.busca="mercado";pinta()},
  racharMov:id=>{S.rachar.v=Math.abs(S.mov.find(m=>m.id===id).v);vai('rachar')},
  contesta:id=>{const m=id==='novo'?S.mov[0]:S.mov.find(x=>x.id===id);S.disp={v:Math.abs(m.v),n:m.n};S.risco=null;if(m.t==='Pix')return vai('pix-contestar');folha('Não reconhece esta compra?',p(`${m.n}, ${rs(Math.abs(m.v))}. Ao confirmar, bloqueamos o cartão e o valor fica suspenso enquanto analisamos.`)+bt('Bloquear e contestar','lock-simple',{do:'contestaCart'})+bs('Lembrei desta compra','check',{do:'fecha'}))},
  contestaCart:()=>{S.card.bloq=true;feito('Cartão bloqueado','A compra está em análise. Você recebe a resposta em até 10 dias, e um cartão novo já foi pedido.','pausa',['Ver meus cartões','credit-card','cartoes'])},
  para:k=>{S.pix={para:k,v:0,msg:''};S.q='';vai('pix-valor')},
  tecla:k=>{S.pix.v=digita(S.pix.v,k);pinta();salta('#visor')},cob:k=>{S.cobrar=digita(S.cobrar,k);pinta();salta('#visor')},
  soma:x=>{S.pix.v=cent(S.pix.v+ +x);treme(5);pinta();salta('#visor')},
- confere:()=>{const v=S.pix.v,q=PESSOAS[S.pix.para];if(q.novo&&S.seguro.estranho)return vai('pix-pausa','sobe');vai(v>livre()?'pix-falta':'pix-conferir')},
+ confere:()=>{if(preso())return;const v=S.pix.v,q=PESSOAS[S.pix.para];if(q.novo&&S.seguro.estranho)return vai('pix-pausa','sobe');vai(v>livre()?'pix-falta':'pix-conferir')},
  soLivre:()=>{S.pix.v=Math.max(0,livre());vai('pix-conferir')},adiaEnvia:id=>{tiraDest(id);vai('pix-conferir')},
  paraPix:()=>feito('Nada foi enviado','Seu dinheiro continua na conta. Se quiser, denuncie a chave para proteger outras pessoas.','marca',['Denunciar a chave','shield-warning','','denuncia']),
  denuncia:()=>{S.feito={t:'Denúncia recebida',s:'A chave entrou em análise. Obrigado por avisar.',o:'pausa'};pinta()},
  envia:()=>{
-  if(E.enviando)return;if(S.pix.v>S.saldo||!S.pix.v)return vai('pix-valor');E.enviando=true;const enc=$('#encaixe');
+  if(E.enviando||preso())return;if(S.pix.v>S.saldo||!S.pix.v)return vai('pix-valor');E.enviando=true;const enc=$('#encaixe');
   if(enc&&!calmo()){$('#dica').style.opacity=0;enc.style.transition='gap .32s cubic-bezier(.5,0,.2,1)';enc.style.gap='0px'}treme([12,50,24]);
   setTimeout(()=>{const q=S.pix;S.saldo=cent(S.saldo-q.v);novoMov({n:PESSOAS[q.para].n,v:-q.v,c:'Pix enviado',p:q.para==='nova'?null:q.para,i:'paper-plane-tilt',t:'Pix'});clarao();E.enviando=false;vai('pix-enviado','surge');E.hist=[];voz(`Pix de ${rs(q.v)} enviado para ${PESSOAS[q.para].n}`)},calmo()?60:420)},
  repete:()=>F.para(S.pix.para),leQR:()=>{treme(20);S.pix={para:'davi',v:45,msg:''};clarao();vai('pix-conferir','surge')},
@@ -135,7 +145,7 @@ const F={
  tipoCart:i=>{S.ad=i==='1'?'virtual':null;S.confere=false;pinta();gira(-18);const c=$('#cart');if(c&&!calmo())c.animate([{transform:`rotateX(6deg) rotateY(${i==='1'?162:-198}deg)`},{transform:'rotateX(6deg) rotateY(-18deg)'}],{duration:760,easing:'cubic-bezier(.16,.9,.25,1)'})},
  verDados:()=>{S.confere=!S.confere;pinta();gira(S.confere?180:-18);voz(S.confere?'Dados do cartão visíveis no verso':'Dados escondidos');clearTimeout(E.esc);if(S.confere)E.esc=setTimeout(()=>{if(S.confere&&E.tela==='cartoes')F.verDados()},20000)},
  novoVirtual:()=>{gira(342);troca('[data-do="novoVirtual"] p','Trocado')},
- bloqueia:()=>{S.card.bloq=!S.card.bloq;treme(18);pinta();voz(S.card.bloq?'Cartão bloqueado':'Cartão liberado')},
+ bloqueia:()=>{if(preso())return;S.card.bloq=!S.card.bloq;treme(18);pinta();voz(S.card.bloq?'Cartão bloqueado':'Cartão liberado')},
  card:k=>{S.card[k]=!S.card[k];treme();pinta()},seg:k=>{S.seguro[k]=!S.seguro[k];treme();pinta()},calmo:()=>{S.calmo=!S.calmo;pinta()},
  salvaCartao:()=>feito('Limite ajustado',`Agora é de ${ri(S.card.limite)}. Vale na próxima compra.`,'cartoes2'),
  pedeCart:v=>feito('Cartão pedido',`Limite de ${ri(+v)}. Chega em até 8 dias.`,'cartoes2'),
@@ -149,6 +159,7 @@ const F={
  novaMeta:n=>feito('Meta criada',`${n} começa com R$ 0. Escolha quanto guardar quando quiser.`,'reserva'),ritmo:v=>{S.metas.find(m=>m.id===S.meta).mes=+v;fecha();pinta()},
  comecaPerfil:()=>{S.resp=[];if(E.tela==='perfil-inv')pinta();else vai('perfil-inv')},
  resp:k=>{S.resp.push(+k);if(S.resp.length===3){const t=soma(S.resp);S.perfil=S.resp[0]===0||t<=2?'conservador':t<=4?'moderado':'arrojado';clarao()}passa(1)},
+ arred:()=>{const m=S.metas.find(x=>x.id===S.meta);m.arr=!m.arr;treme();fecha();pinta();voz('Arredondar compras '+(m.arr?'ligado':'desligado'))},
  respVolta:()=>{S.resp.pop();passa(-1)},opcoes:()=>{E.hist=['home','guardar'];vai('produtos','dir',{semHist:true})},fimPerfil:()=>{S.resp=[];vai('guardar','aba')},
  aplica:()=>{const i=S.inv.find(x=>x.id===S.prod);if(S.apl>livre())return falta(`Aplicar ${ri(S.apl)} usaria dinheiro de contas que vencem até 1 de fevereiro.`);S.saldo=cent(S.saldo-S.apl);i.v=cent(i.v+S.apl);novoMov({n:i.n,v:-S.apl,c:'Investimento',i:'bank',t:'Aplicação'});feito('Aplicado',`${ri(S.apl)} em ${i.n}. Você pode retirar ${i.id==='cdb'?'hoje mesmo':'em 1 dia útil'}.`,'reserva',['Ver investimentos','piggy-bank','guardar'])},
  credN:k=>{S.cred.n=+k;pinta()},
@@ -160,12 +171,14 @@ const F={
  converte:()=>{if(S.camb>livre())return falta('Diminua o valor para não mexer nas contas.');const r=$('#rec').textContent;S.saldo=cent(S.saldo-S.camb);novoMov({n:'Conta global '+S.moeda,v:-S.camb,c:'Câmbio',i:'globe',t:'Câmbio'});feito('Convertido',`${ri(S.camb)} viraram ${r} na sua conta global.`,'viagem')},
  aviso:(i,d,x)=>{S.avisos[i]=0;if(d==='meta')F.verMeta(x);else vai(d)},tema:t=>{S.tema=t;modo();pinta()},texto:v=>{S.texto=+v;modo();pinta()},
  sai:()=>{fecha(true);S.logado=false;E.hist=[];vai('entrar','surge',{semHist:true})},
- perdiOk:()=>{S.card.bloq=true;feito('Tudo bloqueado','Cartões e Pix estão parados neste e em outros aparelhos. Para voltar, confirme seu rosto.','pausa',['Falar com uma pessoa','headset','assistente'])},
+ solta:()=>{S.travado=false;S.card.bloq=false;fecha();treme(18);pinta();voz('Cartões e Pix liberados')},
+ perdiOk:()=>{S.card.bloq=true;S.travado=true;feito('Tudo bloqueado','Cartões e Pix estão parados neste e em outros aparelhos. Para voltar, confirme seu rosto.','pausa',['Falar com uma pessoa','headset','assistente'])},
  compartilha:()=>{if(navigator.share&&cel.matches)navigator.share({title:'Glowbank',text:'Exemplo do navegável Glowbank'}).catch(()=>{});else troca('.veu .bt .a p','Copiado')},
  folha:(n,x)=>FOLHAS[n](x)};
+const preso=()=>S.travado&&(folha('Cartões e Pix estão parados',p('Você bloqueou tudo em Segurança. Para voltar a usar, confirme que é você.')+bt('Liberar com o rosto','user',{do:'solta'})),true);
 const falta=t=>folha('Passa do que está livre',p(`Você tem ${rs(Math.max(0,livre()))} livres. ${t}`)+bt('Mudar o valor','sliders-horizontal',{do:'fecha'}));
 function fala(t){
- S.chat.push({t});const q=t.toLowerCase(),n=(q.match(/\d+/)||[])[0];let r;
+ S.chat.push({t:esc(t)});const q=liso(t),n=(q.match(/\d+/)||[])[0];let r;
  if(/pessoa|atend|humano/.test(q))r={t:'Chamei a equipe. A espera agora é de uns 2 minutos, e a conversa continua aqui.'};
  else if(/mercado|gastei/.test(q)){const g=-soma(S.mov.filter(m=>m.c==='Mercado').map(m=>m.v));r={t:`Em janeiro foram ${rs(g)} em duas idas ao Mercado do Bairro.`,b:['Ver no extrato','receipt','','mercado']}}
  else if(n&&/gast|posso|compr/.test(q)){const l=livre();r=+n<=l?{t:`Pode. Você tem ${rs(l)} livres até 5 de fevereiro. Gastando ${ri(+n)}, sobram ${ri((l-n)/dias)} por dia.`,b:['Ver o que tem destino','calendar-blank','destinos']}:{t:`Hoje não cabe sem mexer nas contas. Estão livres ${rs(l)}. Dá para adiar uma delas.`,b:['Ver contas','calendar-blank','destinos']}}
@@ -192,7 +205,7 @@ const FOLHAS={
  guarda:()=>folha('Guardar mais',p(`Livre agora: ${rs(Math.max(0,livre()))}`,'corpo','tinta2')+opc([50,100,200],'mete')),
  tira:()=>folha('Tirar da meta',p('Cai na conta na hora. A data da meta pode mudar.','corpo','tinta2')+opc([-50,-100,-200],'mete')),
  editaMeta:()=>folha('Guardar por mês',opc([200,450,700],'ritmo')),
- arredonda:()=>folha('Arredondar compras',p('Cada compra no cartão sobe para o próximo real, e a diferença vai para esta meta. No seu ritmo, dá uns R$ 14 por mês.')+bt('Ligar','check',{do:'fecha'})),
+ arredonda:()=>{const on=S.metas.find(m=>m.id===S.meta).arr;folha('Arredondar compras',p('Cada compra no cartão sobe para o próximo real, e a diferença vai para esta meta. No seu ritmo, dá uns R$ 14 por mês.')+bt(on?'Desligar':'Ligar',on?'x':'check',{do:'arred'}))},
  meta:()=>folha('Nova meta',`<div class="x" style="flex-wrap:wrap;gap:8px">${['Curso','Mudança','Presente','Bicicleta'].map(c=>chip(c,0,'novaMeta:'+c)).join('')}</div>`),
  contrato:()=>folha('Contrato em resumo',p('Valor, parcelas e CET são os da proposta. Atraso cobra 2% de multa e 1% ao mês. Pagar antes reduz os juros.')+bt('Entendi','check',{do:'fecha'})),
  desistir:()=>folha('Desistir em até 7 dias',p('Devolva o valor recebido pelo app. O contrato é cancelado sem juros nem multa.')+bt('Entendi','check',{do:'fecha'})),
@@ -209,8 +222,8 @@ app.addEventListener('click',e=>{
  const b=e.target.closest('[data-aba],[data-go],[data-do]');if(!b||!app.contains(b))return;if(b.getAttribute('aria-disabled')==='true'){treme(30);return}
  if(b.dataset.aba){treme(6);if(b.dataset.aba===E.tela)$('.rola',cx()).scrollTo({top:0,behavior:calmo()?'auto':'smooth'});else vai(b.dataset.aba,'aba')}
  else if(b.dataset.do){const[f,...a]=b.dataset.do.split(':');F[f]?.(...a)}else vai(b.dataset.go)});
-app.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button][data-go]')){e.preventDefault();e.target.click()}if(e.key==='Enter'&&e.target.dataset?.in==='msg')F.manda()});
-addEventListener('keydown',e=>{R.classList.remove('ponteiro');if(e.key==='Escape')return volta();const k={'pix-valor':'tecla','pix-cobrar':'cob'}[E.tela];if(k&&!E.veu&&!e.target.closest?.('#painel')){if(/^\d$/.test(e.key))F[k](e.key);else if(e.key==='Backspace')F[k]('x')}});
+app.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button][data-go]')){e.preventDefault();e.target.click()}if(e.key==='Enter'&&e.target.dataset?.in){const k=e.target.dataset.in;if(k==='msg')F.manda();else if(k in S.cad){const l=$$('input[data-in]',cx()),n=l[l.indexOf(e.target)+1];n?n.focus():(e.target.blur(),F.cadDados())}else e.target.blur()}});
+addEventListener('keydown',e=>{R.classList.remove('ponteiro');if(e.key==='Escape')return volta();const k={'pix-valor':'tecla','pix-cobrar':'cob'}[E.tela];if(E.veu&&$('.pino',E.veu)){if(/^\d$/.test(e.key))F.senha(e.key);else if(e.key==='Backspace')F.senha('x');return}if(k&&!E.veu&&!e.target.closest?.('#painel')){if(/^\d$/.test(e.key))F[k](e.key);else if(e.key==='Backspace')F[k]('x')}});
 addEventListener('pointerdown',()=>R.classList.add('ponteiro'),true);document.addEventListener('touchstart',()=>{},{passive:true});
 app.addEventListener('input',e=>{
  const i=e.target,k=i.dataset.in;
@@ -245,14 +258,21 @@ function monta(t,parcial){
 app.addEventListener('pointermove',e=>{if(calmo())return;const b=e.target.closest?.('.brilha');if(b){const r=b.getBoundingClientRect();b.style.setProperty('--lx',e.clientX-r.left+'px');b.style.setProperty('--ly',e.clientY-r.top+'px')}},{passive:true});
 let gi=0;addEventListener('deviceorientation',e=>{if(e.gamma==null||gi||calmo())return;gi=requestAnimationFrame(()=>{gi=0;const x=Math.max(-30,Math.min(30,e.gamma)),y=Math.max(-30,Math.min(30,(e.beta||0)-45));$$('.cena',app).forEach(c=>{c.style.setProperty('--rx',6-y*.3+'deg');c.style.setProperty('--br',x+'%')});$$('.brilha',app).forEach(b=>{b.style.setProperty('--lx',50+x*1.4+'%');b.style.setProperty('--ly',20+y+'%')})})});
 
+/* no computador, as listas de lado arrastam com o mouse */
+let cor=null;app.addEventListener('pointerdown',e=>{const c=e.pointerType==='mouse'&&e.target.closest('.corre');cor=c&&c.scrollWidth>c.clientWidth?{c,x:e.clientX,s:c.scrollLeft,foi:0}:null});
+addEventListener('pointermove',e=>{if(!cor)return;const d=e.clientX-cor.x;if(Math.abs(d)>5)cor.foi=1;if(cor.foi)cor.c.scrollLeft=cor.s-d});
+addEventListener('pointerup',()=>{if(cor?.foi)app.addEventListener('click',e=>{e.stopPropagation();e.preventDefault()},{capture:true,once:true}),setTimeout(()=>cor=null);else cor=null});
+/* sem rede, a Home avisa e guarda os últimos valores */
+addEventListener('offline',()=>{S.semRede=true;if(E.tela==='home')pinta()});addEventListener('online',()=>{if(S.semRede&&E.tela==='home')F.rede();S.semRede=false});
+
 /* altura visível, teclado e voltar do aparelho */
 let maior=0;
 function mede(){
- const vv=window.visualViewport;if(vv&&vv.scale>1.01)return;const h=vv?vv.height:innerHeight;maior=Math.max(maior,h);R.style.setProperty('--vh',h+'px');
+ const vv=window.visualViewport;if(vv&&vv.scale>1.01)return;R.style.setProperty('--vt',(vv&&cel.matches?Math.max(0,vv.offsetTop):0)+'px');const h=vv?vv.height:innerHeight;maior=Math.max(maior,h);R.style.setProperty('--vh',h+'px');
  const c=document.activeElement?.matches?.('input[data-in]')?document.activeElement:null,te=c&&cel.matches&&h<maior*.8;R.classList.toggle('teclado',!!te);
- if(cel.matches){scrollTo(0,0);if(te&&!c.closest('.pe'))c.closest('.campo').scrollIntoView({block:'center'})}}
-window.visualViewport?.addEventListener('resize',mede);addEventListener('resize',mede);addEventListener('orientationchange',()=>{maior=0;mede()});
-addEventListener('popstate',e=>{const g=e.state?.g||0,tras=g<E.i;E.i=g;if(tras)volta()});
+ if(cel.matches){scrollTo(0,0);if(te&&!c.closest('.pe')){const ve=()=>c.isConnected&&c.closest('.campo').scrollIntoView({block:'center'});ve();requestAnimationFrame(ve)}}}
+window.visualViewport?.addEventListener('resize',mede);window.visualViewport?.addEventListener('scroll',()=>{const v=visualViewport;if(v.scale<=1.01&&cel.matches)R.style.setProperty('--vt',Math.max(0,v.offsetTop)+'px')});addEventListener('resize',mede);addEventListener('orientationchange',()=>{maior=0;mede()});
+addEventListener('popstate',e=>{E.i=e.state?.g||0;if(E.anda){clearTimeout(E.anda);E.anda=0;return sinc()}let k=0;while(fundura()>E.i&&k++<20)volta();sinc()});
 
 /* painel do computador */
 for(const g in GRUPOS){const o=document.createElement('optgroup');o.label=g;for(const k in GRUPOS[g])o.append(new Option(GRUPOS[g][k],k));$('#ir').append(o)}
@@ -264,18 +284,20 @@ $('#recomecar').onclick=()=>{const{tema}=S;S=NOVO();S.tema=tema;fecha(true);E.hi
 if(ALTO)R.classList.add('alto');
 if(Q.has('tema'))S.tema=Q.get('tema');else if(matchMedia('(prefers-color-scheme:dark)').matches)S.tema='escuro';
 if(Q.has('conta'))S.conta=Q.get('conta');if(Q.has('j'))try{Object.assign(S,JSON.parse(Q.get('j')))}catch(e){}
-modo();mede();const ini=T[Q.get('tela')]?Q.get('tela'):'abertura';
-if(!/^(abertura|entrar|cad-)/.test(ini)){S.logado=true;if(ini!=='home')E.hist=['home']}
+E.i=history.state?.g||0;let volt=null;try{const n=performance.getEntriesByType('navigation')[0]?.type;if(!location.hash&&(n==='reload'||n==='back_forward')){const j=JSON.parse(sessionStorage.glow);if(T[j.tela]){volt=j;S=Object.assign(NOVO(),j.S)}}}catch(e){}
+modo();mede();const ini=volt?volt.tela:T[Q.get('tela')]?Q.get('tela'):'abertura';
+if(volt)E.hist=volt.hist;else if(!/^(abertura|entrar|cad-)/.test(ini)){S.logado=true;if(ini!=='home')E.hist=['home']}
 if(ini==='feito'&&!S.feito)S.feito={t:'Aplicado',s:'R$ 200 em CDB Glowbank. Você pode retirar hoje mesmo.',o:'reserva',b:['Ver investimentos','piggy-bank','guardar']};
 vai(ini,'surge',{semHist:true});
-window.GLOW={get S(){return S},E,F,vai,volta,T,pinta};
+window.GLOW={get S(){return S},E,F,vai,volta,T,pinta,fundura};
 
 /* A tela não estica: no iPhone, puxar além do começo ou do fim arrasta a página
    inteira, e o menu de baixo sobe junto. O gesto só passa se houver algo para
-   rolar naquela direção. Com zoom de pinça ou teclado aberto, passa sempre. */
+   rolar naquela direção. Vale também com o teclado aberto e quando o dedo começa
+   num campo ou num controle deslizante. Só o zoom de pinça passa sempre. */
 (function () {
   var dedo = null;
-  function livre() { var v = window.visualViewport; return v && (v.scale > 1.01 || v.height * v.scale < window.innerHeight * 0.8); }
+  function livre() { var v = window.visualViewport; return v && v.scale > 1.01; }
   function rola(alvo, dx, dy) {
     var deitado = Math.abs(dx) > Math.abs(dy), raiz = document.scrollingElement;
     for (var q = alvo; q && q.nodeType === 1; q = q.parentElement) {
@@ -288,11 +310,13 @@ window.GLOW={get S(){return S},E,F,vai,volta,T,pinta};
   }
   document.addEventListener('touchstart', function (e) {
     var t = e.touches[0];
-    dedo = e.touches.length === 1 && !(e.target.closest && e.target.closest('input,textarea,select')) ? { x: t.clientX, y: t.clientY, vale: null } : null;
+    var i = e.target.closest && e.target.closest('input');
+    dedo = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, vale: null, faixa: i && i.type === 'range' } : null;
   }, { passive: true });
   document.addEventListener('touchmove', function (e) {
     if (!dedo || e.touches.length > 1 || !e.cancelable || livre()) return;
     var t = e.touches[0];
+    if (dedo.vale === null && dedo.faixa && Math.abs(t.clientX - dedo.x) >= Math.abs(t.clientY - dedo.y)) dedo.vale = true;
     if (dedo.vale === null) dedo.vale = rola(e.target, t.clientX - dedo.x, t.clientY - dedo.y);
     if (!dedo.vale) e.preventDefault();
   }, { passive: false });

@@ -39,6 +39,10 @@ Sem dependências e sem build. HTML, CSS e JavaScript.
 - Contraste de 4,5:1 no texto e 3:1 no texto grande, alvo de toque de 44, texto cortado, botão sem nome e tela sem saída, em 360, 390 e 430 de largura, nos dois temas.
 - Altura de 390x664, 360x616, 320x568 e celular deitado; texto a 125%.
 - 268 toques automáticos, um em cada botão, sem erro de execução.
+- 342 toques de verdade em botões e folhas a cada rodada, em celular e computador: nenhum coberto, nenhum perdido.
+- 758 gestos de segurar e puxar por rodada, em todas as telas, no início, no meio e no fim da lista: menu, cabeçalho e rodapé não saem do lugar.
+- Teclado aberto em cada campo, com e sem redução de movimento; voltar do aparelho em cada profundidade; recarregar no meio de um fluxo.
+- Cinco pessoas sintéticas, do cadastro à contestação de um Pix, em vários tamanhos de tela.
 
 Não houve teste com pessoas nem com leitor de tela em aparelho.
 
