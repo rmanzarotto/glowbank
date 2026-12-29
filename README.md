@@ -26,7 +26,7 @@ Dados, taxas, cotações e pessoas são exemplos. Nenhum dinheiro se move e nada
 
 | Caminho | O que é |
 |---|---|
-| `telas.js` | As 44 telas, os textos e os dados de exemplo |
+| `telas.js` | As 42 telas, os textos e os dados de exemplo |
 | `app.js` | Navegação, gestos, cartão em 3D, folhas, teclado e voltar do aparelho |
 | `app.css` | Cores por tema e por conta, tipografia, movimento |
 | `icones.js` | Ícones Phosphor em traço Bold, licença MIT |
@@ -44,4 +44,4 @@ Não houve teste com pessoas nem com leitor de tela em aparelho.
 
 ## Créditos
 
-Tipografia Special Gothic (Google Fonts, licença OFL). Ícones Phosphor (MIT). As peças de vidro e as fotos foram feitas com geração de imagem.
+Tipografia Special Gothic (Google Fonts, licença OFL). Ícones Phosphor (MIT). As peças de vidro foram feitas com geração de imagem. As fotos são da campanha original do projeto.
