@@ -130,7 +130,7 @@ const F={
  copia:()=>{navigator.clipboard?.writeText('GLOWBANK-PIX-EXEMPLO').catch(()=>{});troca('[data-do="copia"] p','Copiado')},
  salvaLimite:()=>{const s=S.limiteAnt??1000,b=S.limiteNoite<=s;S.limiteAnt=S.limiteNoite;feito(b?'Limite novo valendo':'Pedido recebido',b?`À noite, até ${ri(S.limiteNoite)}.`:`O limite de ${ri(S.limiteNoite)} vale amanhã, às 8h50. Dá para cancelar até lá.`)},
  motivo:i=>{S.risco=+i;pinta()},
- abreDisputa:()=>{if(S.risco===1)return feito('Pedido enviado',`${um(S.disp?.n||'Theo Prado')} recebeu um aviso com a opção de devolver. Você sabe assim que houver resposta.`,'pausa');clarao();vai('pix-disputa','surge');E.hist=[]},
+ abreDisputa:()=>{if(S.risco===3)return vai('assistente');if(S.risco===1)return feito('Pedido enviado',`${um(S.disp?.n||'Theo Prado')} recebeu um aviso com a opção de devolver. Você sabe assim que houver resposta.`,'pausa');clarao();vai('pix-disputa','surge');E.hist=[]},
  verifica:()=>{troca('.bt .a p','Verificando');setTimeout(()=>{if(E.tela==='pix-pendente'){S.pix.v=S.pix.v||45;clarao();vai('pix-enviado','surge');E.hist=[]}},900)},
  tipoCart:i=>{S.ad=i==='1'?'virtual':null;S.confere=false;pinta();gira(-18);const c=$('#cart');if(c&&!calmo())c.animate([{transform:`rotateX(6deg) rotateY(${i==='1'?162:-198}deg)`},{transform:'rotateX(6deg) rotateY(-18deg)'}],{duration:760,easing:'cubic-bezier(.16,.9,.25,1)'})},
  verDados:()=>{S.confere=!S.confere;pinta();gira(S.confere?180:-18);voz(S.confere?'Dados do cartão visíveis no verso':'Dados escondidos');clearTimeout(E.esc);if(S.confere)E.esc=setTimeout(()=>{if(S.confere&&E.tela==='cartoes')F.verDados()},20000)},
